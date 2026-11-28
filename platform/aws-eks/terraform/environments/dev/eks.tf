@@ -10,6 +10,8 @@ module "eks" {
   name               = local.cluster_name
   kubernetes_version = "1.37"
 
+  vpc_id = module.vpc.vpc_id
+
   # EKS control plane network interfaces use private subnets.
   control_plane_subnet_ids = module.vpc.private_subnets
 
