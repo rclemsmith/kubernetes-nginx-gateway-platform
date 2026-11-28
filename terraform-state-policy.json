@@ -1,0 +1,38 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListTerraformStatePrefix",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::rclemsmith-k8s-ngf-tfstate-195408554007-0738af24",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "aws-eks/dev/terraform.tfstate",
+            "aws-eks/dev/terraform.tfstate.tflock"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ManageTerraformState",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": "arn:aws:s3:::rclemsmith-k8s-ngf-tfstate-195408554007-0738af24/aws-eks/dev/terraform.tfstate"
+    },
+    {
+      "Sid": "ManageTerraformStateLock",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::rclemsmith-k8s-ngf-tfstate-195408554007-0738af24/aws-eks/dev/terraform.tfstate.tflock"
+    }
+  ]
+}

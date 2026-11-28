@@ -1,0 +1,41 @@
+name: Terraform CI
+
+on:
+  pull_request:
+    paths:
+      - "platform/aws-eks/terraform/**"
+      - ".github/workflows/terraform-ci.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "platform/aws-eks/terraform/**"
+      - ".github/workflows/terraform-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-check:
+    name: Terraform format and validate
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: platform/aws-eks/terraform/environments/dev
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform format
+        run: terraform fmt -check -recursive ../..
+
+      - name: Terraform initialize without backend
+        run: terraform init -backend=false
+
+      - name: Terraform validate
+        run: terraform validate
