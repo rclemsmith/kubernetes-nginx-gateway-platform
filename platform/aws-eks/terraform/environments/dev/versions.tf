@@ -11,7 +11,7 @@ terraform {
   backend "s3" {
     bucket       = "rclemsmith-k8s-ngf-tfstate-195408554007-0738af24"
     key          = "aws-eks/dev/terraform.tfstate"
-    region       = "ap-south-1"
+    region       = "ap-southeast-2"
     encrypt      = true
     use_lockfile = true
   }
