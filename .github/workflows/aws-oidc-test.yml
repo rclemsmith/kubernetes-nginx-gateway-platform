@@ -1,0 +1,24 @@
+﻿name: AWS OIDC Verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  verify-aws-identity:
+    runs-on: ubuntu-latest
+    environment: aws-deploy
+
+    steps:
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v6.3.1
+        with:
+          role-to-assume: arn:aws:iam::195408554007:role/github-actions-eks-deployer
+          aws-region: ap-south-1
+          role-session-name: GitHubActionsOIDCTest
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
