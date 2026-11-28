@@ -43,7 +43,7 @@ module "eks" {
     dev = {
       name                       = "ngf-platform-dev-nodes"
       ami_type                   = "AL2023_x86_64_STANDARD"
-      instance_types             = ["t3.medium"]
+      instance_types             = ["c7i-flex.large"]
       capacity_type              = "ON_DEMAND"
       use_custom_launch_template = false
       min_size                   = 2
