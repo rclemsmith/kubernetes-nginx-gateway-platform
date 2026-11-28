@@ -41,14 +41,14 @@ module "eks" {
 
   eks_managed_node_groups = {
     dev = {
-      name           = "ngf-platform-dev-nodes"
-      ami_type       = "AL2023_x86_64_STANDARD"
-      instance_types = ["t3.medium"]
-      capacity_type  = "ON_DEMAND"
+      name                       = "ngf-platform-dev-nodes"
+      ami_type                   = "AL2023_x86_64_STANDARD"
+      instance_types             = ["t3.medium"]
+      capacity_type              = "ON_DEMAND"
       use_custom_launch_template = false
-      min_size     = 2
-      max_size     = 2
-      desired_size = 2
+      min_size                   = 2
+      max_size                   = 2
+      desired_size               = 2
     }
   }
 
