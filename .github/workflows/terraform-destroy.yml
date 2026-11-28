@@ -3,14 +3,6 @@ name: Terraform EKS Destroy
 
 on:
   workflow_dispatch:
-    inputs:
-      confirm_destroy:
-        description: "Choose YES only when you intend to destroy the dev infrastructure"
-        required: true
-        type: choice
-        options:
-          - NO
-          - YES
 
 permissions:
   contents: read
@@ -29,7 +21,6 @@ env:
 jobs:
   destroy-plan:
     name: Generate destroy plan
-    if: inputs.confirm_destroy == 'YES'
     runs-on: ubuntu-latest
     environment: aws-plan
 
@@ -98,7 +89,6 @@ jobs:
 
   destroy:
     name: Execute approved destroy
-    if: inputs.confirm_destroy == 'YES'
     needs: destroy-plan
     runs-on: ubuntu-latest
     environment: aws-deploy
