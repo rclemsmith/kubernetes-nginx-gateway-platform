@@ -1,0 +1,135 @@
+
+name: Terraform EKS Deployment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: terraform-aws-eks-dev
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-2
+  TF_WORKING_DIR: platform/aws-eks/terraform/environments/dev
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  AWS_ROLE_ARN: arn:aws:iam::195408554007:role/github-actions-eks-deployer
+
+jobs:
+  plan:
+    name: Generate Terraform plan
+    runs-on: ubuntu-latest
+    environment: aws-plan
+
+    defaults:
+      run:
+        working-directory: platform/aws-eks/terraform/environments/dev
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+
+      - name: Create Terraform variables
+        env:
+          EKS_PUBLIC_ACCESS_CIDRS: ${{ vars.EKS_PUBLIC_ACCESS_CIDRS }}
+        run: |
+          python3 - <<'PY'
+          import ipaddress
+          import json
+          import os
+
+          value = os.environ.get("EKS_PUBLIC_ACCESS_CIDRS", "")
+          cidrs = [x.strip() for x in value.split(",") if x.strip()]
+
+          if not cidrs:
+              raise SystemExit("Set EKS_PUBLIC_ACCESS_CIDRS in the aws-plan environment.")
+
+          for cidr in cidrs:
+              ipaddress.ip_network(cidr, strict=False)
+
+          with open("terraform.tfvars.json", "w", encoding="utf-8") as f:
+              json.dump(
+                  {"cluster_endpoint_public_access_cidrs": cidrs},
+                  f,
+                  indent=2
+              )
+          PY
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      - name: Terraform format check
+        run: terraform fmt -check -recursive ../..
+
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: Terraform plan
+        run: terraform plan -input=false -out=eks.tfplan
+
+      - name: Export readable plan
+        run: terraform show -no-color eks.tfplan > terraform-plan.txt
+
+      - name: Upload reviewed plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: eks-terraform-plan
+          path: |
+            platform/aws-eks/terraform/environments/dev/eks.tfplan
+            platform/aws-eks/terraform/environments/dev/terraform-plan.txt
+          retention-days: 1
+
+  apply:
+    name: Apply approved Terraform plan
+    runs-on: ubuntu-latest
+    needs: plan
+    environment: aws-deploy
+
+    defaults:
+      run:
+        working-directory: platform/aws-eks/terraform/environments/dev
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      - name: Download reviewed plan
+        uses: actions/download-artifact@v4
+        with:
+          name: eks-terraform-plan
+          path: platform/aws-eks/terraform/environments/dev
+
+      - name: Apply reviewed plan
+        run: terraform apply -input=false -auto-approve eks.tfplan
+
+      - name: Show deployment outputs
+        run: terraform output

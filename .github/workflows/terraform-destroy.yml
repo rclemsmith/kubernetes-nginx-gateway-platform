@@ -1,0 +1,135 @@
+
+name: Terraform EKS Destroy
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_destroy:
+        description: "Choose YES only when you intend to destroy the dev infrastructure"
+        required: true
+        type: choice
+        options:
+          - NO
+          - YES
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: terraform-aws-eks-dev
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-2
+  AWS_ROLE_ARN: arn:aws:iam::195408554007:role/github-actions-eks-deployer
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  destroy-plan:
+    name: Generate destroy plan
+    if: inputs.confirm_destroy == 'YES'
+    runs-on: ubuntu-latest
+    environment: aws-plan
+
+    defaults:
+      run:
+        working-directory: platform/aws-eks/terraform/environments/dev
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+
+      - name: Create Terraform variables
+        env:
+          EKS_PUBLIC_ACCESS_CIDRS: ${{ vars.EKS_PUBLIC_ACCESS_CIDRS }}
+        run: |
+          python3 - <<'PY'
+          import ipaddress
+          import json
+          import os
+
+          value = os.environ.get("EKS_PUBLIC_ACCESS_CIDRS", "")
+          cidrs = [x.strip() for x in value.split(",") if x.strip()]
+
+          if not cidrs:
+              raise SystemExit("Set EKS_PUBLIC_ACCESS_CIDRS in the aws-plan environment.")
+
+          for cidr in cidrs:
+              ipaddress.ip_network(cidr, strict=False)
+
+          with open("terraform.tfvars.json", "w", encoding="utf-8") as f:
+              json.dump(
+                  {"cluster_endpoint_public_access_cidrs": cidrs},
+                  f,
+                  indent=2
+              )
+          PY
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      - name: Generate destroy plan
+        run: terraform plan -destroy -input=false -out=destroy.tfplan
+
+      - name: Export destroy plan
+        run: terraform show -no-color destroy.tfplan > destroy-plan.txt
+
+      - name: Upload destroy plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: eks-destroy-plan
+          path: |
+            platform/aws-eks/terraform/environments/dev/destroy.tfplan
+            platform/aws-eks/terraform/environments/dev/destroy-plan.txt
+          retention-days: 1
+
+  destroy:
+    name: Execute approved destroy
+    if: inputs.confirm_destroy == 'YES'
+    needs: destroy-plan
+    runs-on: ubuntu-latest
+    environment: aws-deploy
+
+    defaults:
+      run:
+        working-directory: platform/aws-eks/terraform/environments/dev
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      - name: Download destroy plan
+        uses: actions/download-artifact@v4
+        with:
+          name: eks-destroy-plan
+          path: platform/aws-eks/terraform/environments/dev
+
+      - name: Apply destroy plan
+        run: terraform apply -input=false -auto-approve destroy.tfplan
