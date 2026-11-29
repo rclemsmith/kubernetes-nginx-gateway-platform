@@ -1,13 +1,13 @@
 
 locals {
-  ngf_release_name = "ngf"
-  ngf_namespace    = "nginx-gateway"
+  ngf_release_name  = "ngf"
+  ngf_namespace     = "nginx-gateway"
   ngf_chart_version = "2.9.1"
 }
 
 resource "helm_release" "nginx_gateway_fabric" {
-  name       = local.ngf_release_name
-  namespace  = local.ngf_namespace
+  name      = local.ngf_release_name
+  namespace = local.ngf_namespace
 
   repository = "oci://ghcr.io/nginx/charts"
   chart      = "nginx-gateway-fabric"
